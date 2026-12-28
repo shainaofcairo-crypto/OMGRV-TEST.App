@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OMGRV - Test</title>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<style>
+body{font-family:Arial;text-align:center;padding:20px;background:#f5f5f5}
+.box{background:#fff;padding:20px;border-radius:12px;max-width:450px;margin:auto;box-shadow:0 2px 10px rgba(0,0,0,0.1)}
+button{width:100%;padding:14px;margin:8px 0;border:0;border-radius:10px;background:#6c2bd9;color:#fff;font-size:16px;font-weight:bold}
+button.green{background:#0a9d5c}
+a{color:#6c2bd9}
+#status{margin-top:10px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>OMGRV</h1>
+<p>OMGRV Test App - Pi Testnet</p>
+<p id="status">Not logged in</p>
+<button onclick="login()">Login with Pi</button>
+<button class="green" onclick="payTest()">Test Payment 0.001 Test-Pi</button>
+<button onclick="a2uTest()">Test A2U Payment</button>
+<p><a href="privacy.html">Privacy Policy</a> | <a href="terms.html">Terms of Service</a></p>
+</div>
+
+<script>
+const Pi = window.Pi;
+Pi.init({ version: "2.0", sandbox: true });
+
+let user = null;
+async function login(){
+  try{
+    const auth = await Pi.authenticate(['username','payments'], onIncompletePaymentFound);
+    user = auth.user;
+    document.getElementById('status').innerText = "Logged in as: " + user.username;
+  }catch(e){ alert("Login failed: "+e.message); }
+}
+
+async function payTest(){
+  if(!user){ alert("Login first"); return; }
+  try{
+    await Pi.createPayment({
+      amount: 0.001,
+      memo: "OMGRV Test Payment",
+      metadata: { type: "test" }
+    }, {
+      onReadyForServerApproval: (id)=>{ console.log("Approval:",id); },
+      onReadyForServerCompletion: (id,txid)=>{ console.log("Complete:",id,txid); },
+      onCancel: (id)=>{ console.log("Cancelled",id); },
+      onError: (e)=>{ alert("Error: "+e.message); }
+    });
+  }catch(e){ alert(e.message); }
+}
+
+async function a2uTest(){
+  const wallet = prompt("Enter Testnet wallet address (G...) for A2U:");
+  if(!wallet) return;
+  const res = await fetch('/api/a2u', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ wallet: wallet, amount: 0.001, memo: "OMGRV A2U Test" })
+  });
+  const data = await res.json();
+  alert(JSON.stringify(data));
+}
+
+function onIncompletePaymentFound(p){ console.log(p); }
+</script>
+</body>
+</html>
