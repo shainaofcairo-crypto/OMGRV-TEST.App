@@ -3,13 +3,17 @@ module.exports = async function handler(req, res){
     return res.status(405).json({error:'POST only'});
   }
   try{
-    const body = req.body || {};
+    let body = req.body;
+    if(typeof body === 'string'){
+      try{ body = JSON.parse(body); }catch(e){ body = {}; }
+    }
+    body = body || {};
     const uid = body.uid;
     const amount = body.amount || 0.001;
     const memo = body.memo || "OMGRV A2U Test";
     const API_KEY = process.env.PI_API_KEY;
 
-    if(!uid) return res.status(400).json({error:'No UID'});
+    if(!uid) return res.status(400).json({error:'No UID received, got: ' + JSON.stringify(body)});
     if(!API_KEY) return res.status(500).json({error:'No PI_API_KEY in Vercel'});
 
     const r = await fetch('https://api.minepi.com/v2/payments', {
