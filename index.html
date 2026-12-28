@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OMGRV Test</title>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<style>
+body{font-family:Arial;background:#111;color:#fff;text-align:center;padding:20px}
+button{padding:14px 20px;margin:10px;font-size:16px;border-radius:10px;border:none;background:#7b2ff7;color:#fff;width:90%;max-width:400px}
+.card{background:#222;padding:15px;border-radius:12px;margin:10px auto;max-width:400px;text-align:left;word-break:break-all}
+</style>
+</head>
+<body>
+<h1>OMGRV TEST</h1>
+<p>Pi A2U + U2A Test App</p>
+<div class="card" id="status">Not logged in</div>
+<button onclick="login()">Login with Pi</button>
+<button onclick="a2uTest()">Test A2U Payment</button>
+<button onclick="u2aTest()">Test U2A Payment</button>
+<script>
+const Pi = window.Pi;
+Pi.init({ version: "2.0", sandbox: false });
+let user = null;
+let accessToken = null;
+async function login(){
+  try{
+    const auth = await Pi.authenticate(['username','payments'], onIncompletePaymentFound);
+    user = auth.user;
+    accessToken = auth.accessToken;
+    document.getElementById('status').innerHTML = "Logged in as: " + user.username + "<br>UID: " + (user.uid || user.id);
+    alert("DEBUG LOGIN:\n" + JSON.stringify(user));
+  }catch(e){
+    alert("Login Failed: " + (e.message || JSON.stringify(e)));
+  }
+}
+async function onIncompletePaymentFound(payment){ return; }
+async function a2uTest(){
+  if(!user){ alert("Login first"); return; }
+  const uidToSend = user.uid || user.id;
+  alert("Sending A2U to UID: " + uidToSend);
+  try{
+    const url = '/api/a2u/' + encodeURIComponent(uidToSend);
+    alert("Calling URL: " + url);
+    const res = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({}) });
+    const text = await res.text();
+    alert("API Status: " + res.status + "\nResult: " + text);
+  }catch(e){
+    alert("Fetch Failed: " + e.message);
+  }
+}
+async function u2aTest(){
+  if(!user){ alert("Login first"); return; }
+  try{
+    await Pi.createPayment({ amount: 0.001, memo: "OMGRV U2A Test", metadata: { test: "u2a" } }, {
+      onReadyForServerApproval: function(paymentId){ alert("U2A Ready: " + paymentId); },
+      onReadyForServerCompletion: function(paymentId, txid){ alert("U2A Completed! TXID: " + txid); },
+      onCancel: function(paymentId){ alert("U2A Cancelled"); },
+      onError: function(error, payment){ alert("U2A Error: " + JSON.stringify(error)); }
+    });
+  }catch(e){ alert("U2A Failed: " + e.message); }
+}
+</script>
+</body>
+</html>
